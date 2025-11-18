@@ -2,11 +2,13 @@
 
 ## Overview
 
-This is a Mongolian-language inventory management system built as a full-stack web application. The system allows users to track product inventory, manage warehouse stock, and process sales transactions. The application features a clean, Material Design-inspired interface optimized for Mongolian text (Cyrillic script) with excellent typography support via the Inter font family.
+This is a Mongolian-language inventory management system built as a full-stack web application with PostgreSQL database persistence. The system allows users to track product inventory, manage warehouse stock, process sales transactions, view transaction history, and export reports. The application features a clean, Material Design-inspired interface optimized for Mongolian text (Cyrillic script) with excellent typography support via the Inter font family.
 
-The system provides two main views:
-- **Main Sales Page**: Search products, enter price/quantity, and complete transactions that automatically deduct from inventory
-- **Warehouse Page**: View and edit product details, including product names and initial inventory counts
+The system provides four main views:
+- **Main Sales Page**: Search products by name, filter by category, enter price/quantity, and complete transactions that automatically deduct from inventory with low-stock warnings
+- **Warehouse Page**: View and edit product details including names, categories, and initial inventory; delete products with confirmation; export product list to CSV
+- **Transaction History Page**: View all completed sales with timestamps, export to CSV, and undo recent transactions (within 5 minutes)
+- **Product Categories**: Organize products into categories (Food, Beverages, Cleaning, Clothing, Other) with filtering capabilities
 
 ## User Preferences
 
@@ -43,10 +45,13 @@ Preferred communication style: Simple, everyday language.
 **Framework**: Express.js with TypeScript running on Node.js
 
 **API Design**: RESTful API with JSON responses
-- `GET /api/products` - Retrieve all products
-- `POST /api/products` - Create new product
-- `PATCH /api/products/:id` - Update product details (name, initial inventory)
-- `POST /api/products/:id/complete` - Complete sale transaction (subtract inventory)
+- `GET /api/products` - Retrieve all products (ordered by creation date)
+- `POST /api/products` - Create new product (requires name, optional category, initialInventory >= 0)
+- `PATCH /api/products/:id` - Update product details (name and/or initialInventory with sold quantity validation)
+- `DELETE /api/products/:id` - Delete product permanently
+- `POST /api/products/:id/complete` - Complete sale transaction (requires price and quantity, creates transaction record)
+- `GET /api/transactions` - Retrieve all transactions (ordered by date descending)
+- `DELETE /api/transactions/:id` - Undo transaction (only within 5 minutes, restores inventory)
 
 **Data Validation**: Zod schemas for runtime type validation
 - Shared schema definitions between frontend and backend
@@ -64,29 +69,39 @@ Preferred communication style: Simple, everyday language.
 
 ### Data Storage
 
-**Current Implementation**: In-memory storage via `MemStorage` class
-- Products stored in a JavaScript Map
-- UUID-based product IDs using Node's crypto module
-- Full CRUD operations support
-- Data does not persist between server restarts
+**Current Implementation**: PostgreSQL database via Neon with Drizzle ORM
+- Full database persistence with automatic data recovery
+- UUID-based product IDs using PostgreSQL's `gen_random_uuid()`
+- Complete CRUD operations with transactions
+- Data persists across server restarts
 
-**Schema Structure** (defined in Drizzle ORM):
+**Schema Structure**:
 ```typescript
 products {
-  id: varchar (primary key, UUID)
+  id: varchar (primary key, UUID, auto-generated)
   name: text (product name in Mongolian)
+  category: text (optional product category)
   initialInventory: integer (starting stock count)
   currentInventory: integer (current available stock)
+  createdAt: timestamp (creation date, auto-generated)
+}
+
+transactions {
+  id: varchar (primary key, UUID, auto-generated)
+  productId: varchar (foreign key to products)
+  productName: text (snapshot of product name)
+  quantity: integer (units sold)
+  price: decimal(10,2) (unit price)
+  total: decimal(10,2) (total transaction amount)
+  createdAt: timestamp (transaction date, auto-generated)
 }
 ```
 
 **Database Configuration**: 
-- Drizzle ORM configured for PostgreSQL dialect
-- Migration files output to `./migrations` directory
+- Drizzle ORM with Neon HTTP driver for PostgreSQL
+- Database connection via `DATABASE_URL` environment variable
+- Schema changes pushed using `npm run db:push`
 - Schema located in `shared/schema.ts` for code sharing
-- Database credentials expected via `DATABASE_URL` environment variable
-
-**Note**: The application is architected to use PostgreSQL via Drizzle ORM but currently uses in-memory storage. The `IStorage` interface abstracts the storage layer, allowing easy migration to PostgreSQL by implementing a database-backed storage class.
 
 ### Code Organization
 

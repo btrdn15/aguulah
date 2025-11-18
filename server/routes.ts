@@ -67,15 +67,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { id } = req.params;
       const schema = z.object({
         quantity: z.number().int().min(1),
+        price: z.number().min(0),
       });
 
-      const { quantity } = schema.parse(req.body);
-      const product = await storage.subtractInventory(id, quantity);
+      const { quantity, price } = schema.parse(req.body);
+      
+      const productBefore = await storage.getProduct(id);
+      if (!productBefore) {
+        res.status(404).json({ message: "Бараа олдсонгүй" });
+        return;
+      }
 
+      const product = await storage.subtractInventory(id, quantity);
       if (!product) {
         res.status(404).json({ message: "Бараа олдсонгүй" });
         return;
       }
+
+      const total = price * quantity;
+      await storage.createTransaction({
+        productId: product.id,
+        productName: product.name,
+        quantity,
+        price: price.toString(),
+        total: total.toString(),
+      });
 
       res.json(product);
     } catch (error) {
@@ -88,6 +104,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
         res.status(400).json({ message: error.message });
       } else {
         res.status(500).json({ message: "Гүйлгээ хийхэд алдаа гарлаа" });
+      }
+    }
+  });
+
+  app.delete("/api/products/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const deleted = await storage.deleteProduct(id);
+      
+      if (!deleted) {
+        res.status(404).json({ message: "Бараа олдсонгүй" });
+        return;
+      }
+
+      res.json({ message: "Бараа амжилттай устгагдлаа" });
+    } catch (error) {
+      res.status(500).json({ message: "Бараа устгахад алдаа гарлаа" });
+    }
+  });
+
+  app.get("/api/transactions", async (req, res) => {
+    try {
+      const transactions = await storage.getAllTransactions();
+      res.json(transactions);
+    } catch (error) {
+      res.status(500).json({ message: "Гүйлгээний түүх ачааллахад алдаа гарлаа" });
+    }
+  });
+
+  app.delete("/api/transactions/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const deleted = await storage.deleteTransaction(id);
+      
+      if (!deleted) {
+        res.status(404).json({ message: "Гүйлгээ олдсонгүй" });
+        return;
+      }
+
+      res.json({ message: "Гүйлгээ амжилттай буцаагдлаа" });
+    } catch (error) {
+      if (error instanceof Error) {
+        res.status(400).json({ message: error.message });
+      } else {
+        res.status(500).json({ message: "Гүйлгээ буцаахад алдаа гарлаа" });
       }
     }
   });

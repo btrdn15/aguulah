@@ -16,6 +16,13 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertProductSchema, type InsertProduct } from "@shared/schema";
@@ -23,6 +30,14 @@ import { Plus } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+
+const CATEGORIES = [
+  "Хоол хүнс",
+  "Ундаа",
+  "Цэвэр ариун цэвэр",
+  "Хувцас",
+  "Бусад",
+];
 
 export function AddProductDialog() {
   const [open, setOpen] = useState(false);
@@ -33,6 +48,7 @@ export function AddProductDialog() {
     resolver: zodResolver(insertProductSchema),
     defaultValues: {
       name: "",
+      category: "",
       initialInventory: 0,
     },
   });
@@ -95,6 +111,38 @@ export function AddProductDialog() {
                       className="h-12"
                     />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="category"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-base font-medium">
+                    Ангилал
+                  </FormLabel>
+                  <Select
+                    onValueChange={field.onChange}
+                    defaultValue={field.value}
+                  >
+                    <FormControl>
+                      <SelectTrigger
+                        className="h-12"
+                        data-testid="select-category"
+                      >
+                        <SelectValue placeholder="Ангилал сонгоно уу" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {CATEGORIES.map((category) => (
+                        <SelectItem key={category} value={category}>
+                          {category}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <FormMessage />
                 </FormItem>
               )}

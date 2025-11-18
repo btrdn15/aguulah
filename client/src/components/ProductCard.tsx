@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Check } from "lucide-react";
+import { Check, AlertTriangle } from "lucide-react";
 import type { Product } from "@shared/schema";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -28,9 +28,10 @@ export function ProductCard({ product, index }: ProductCardProps) {
   }, [price, quantity]);
 
   const completeMutation = useMutation({
-    mutationFn: async (qty: number) => {
+    mutationFn: async ({ qty, prc }: { qty: number; prc: number }) => {
       return await apiRequest("POST", `/api/products/${product.id}/complete`, {
         quantity: qty,
+        price: prc,
       });
     },
     onSuccess: () => {
@@ -54,10 +55,20 @@ export function ProductCard({ product, index }: ProductCardProps) {
 
   const handleComplete = () => {
     const qty = parseInt(quantity);
+    const prc = parseFloat(price);
+    
     if (!qty || qty <= 0) {
       toast({
         title: "Анхаар",
         description: "Тоо ширхгээ оруулна уу",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (!prc || prc <= 0) {
+      toast({
+        title: "Анхаар",
+        description: "Үнээ оруулна уу",
         variant: "destructive",
       });
       return;
@@ -70,7 +81,7 @@ export function ProductCard({ product, index }: ProductCardProps) {
       });
       return;
     }
-    completeMutation.mutate(qty);
+    completeMutation.mutate({ qty, prc });
   };
 
   return (
@@ -85,12 +96,33 @@ export function ProductCard({ product, index }: ProductCardProps) {
         </Badge>
         <div className="flex-1 space-y-4">
           <div>
-            <h3
-              className="text-lg font-medium text-foreground"
-              data-testid={`text-product-name-${product.id}`}
-            >
-              {product.name}
-            </h3>
+            <div className="flex items-center gap-2">
+              <h3
+                className="text-lg font-medium text-foreground"
+                data-testid={`text-product-name-${product.id}`}
+              >
+                {product.name}
+              </h3>
+              {product.currentInventory <= 10 && product.currentInventory > 0 && (
+                <Badge
+                  variant="secondary"
+                  className="gap-1 bg-yellow-100 text-yellow-800 border-yellow-200"
+                  data-testid={`badge-low-stock-${product.id}`}
+                >
+                  <AlertTriangle className="h-3 w-3" />
+                  Бага
+                </Badge>
+              )}
+              {product.currentInventory === 0 && (
+                <Badge
+                  variant="destructive"
+                  className="gap-1"
+                  data-testid={`badge-out-of-stock-${product.id}`}
+                >
+                  Дууссан
+                </Badge>
+              )}
+            </div>
             <p className="text-sm text-muted-foreground mt-1">
               Үлдэгдэл: {product.currentInventory} ширхэг
             </p>

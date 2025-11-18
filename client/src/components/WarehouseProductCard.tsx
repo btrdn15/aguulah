@@ -2,7 +2,19 @@ import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Pencil, Check, X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Pencil, Check, X, AlertTriangle, Trash2 } from "lucide-react";
 import type { Product } from "@shared/schema";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -73,11 +85,31 @@ export function WarehouseProductCard({ product }: WarehouseProductCardProps) {
     setEditedInventory(product.initialInventory.toString());
   };
 
+  const deleteMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("DELETE", `/api/products/${product.id}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+      toast({
+        title: "Амжилттай",
+        description: "Бараа устгагдлаа",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Алдаа",
+        description: "Бараа устгахад алдаа гарлаа",
+        variant: "destructive",
+      });
+    },
+  });
+
   return (
     <Card className="p-6 hover-elevate" data-testid={`card-warehouse-${product.id}`}>
       <div className="space-y-4">
         <div className="flex items-start justify-between gap-4">
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
             {isEditingName ? (
               <div className="flex items-center gap-2">
                 <Input
@@ -182,17 +214,68 @@ export function WarehouseProductCard({ product }: WarehouseProductCardProps) {
             )}
           </div>
 
-          <div className="flex items-baseline justify-between pt-2 border-t">
-            <span className="text-sm text-muted-foreground">
-              Одоогийн үлдэгдэл:
-            </span>
-            <span
-              className="text-3xl font-semibold text-foreground"
-              data-testid={`text-current-inventory-${product.id}`}
-            >
-              {product.currentInventory}
-            </span>
+          <div className="pt-2 border-t space-y-2">
+            <div className="flex items-baseline justify-between">
+              <span className="text-sm text-muted-foreground">
+                Одоогийн үлдэгдэл:
+              </span>
+              <span
+                className="text-3xl font-semibold text-foreground"
+                data-testid={`text-current-inventory-${product.id}`}
+              >
+                {product.currentInventory}
+              </span>
+            </div>
+            {product.currentInventory <= 10 && product.currentInventory > 0 && (
+              <div className="flex items-center gap-2 p-3 rounded-md bg-yellow-50 border border-yellow-200">
+                <AlertTriangle className="h-4 w-4 text-yellow-600" />
+                <p className="text-sm text-yellow-800 font-medium">
+                  Үлдэгдэл бага байна - нэмж нийлүүлэх хэрэгтэй
+                </p>
+              </div>
+            )}
+            {product.currentInventory === 0 && (
+              <div className="flex items-center gap-2 p-3 rounded-md bg-red-50 border border-red-200">
+                <AlertTriangle className="h-4 w-4 text-red-600" />
+                <p className="text-sm text-red-800 font-medium">
+                  Бараа дууссан - яаралтай нэмж нийлүүлэх шаардлагатай
+                </p>
+              </div>
+            )}
           </div>
+          
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-destructive hover:text-destructive shrink-0"
+                data-testid={`button-delete-product-${product.id}`}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Бараа устгах</AlertDialogTitle>
+                <AlertDialogDescription>
+                  "{product.name}" барааг устгахдаа итгэлтэй байна уу? Энэ үйлдлийг буцаах боломжгүй.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel data-testid={`button-cancel-delete-${product.id}`}>
+                  Цуцлах
+                </AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={() => deleteMutation.mutate()}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  data-testid={`button-confirm-delete-${product.id}`}
+                >
+                  Устгах
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       </div>
     </Card>

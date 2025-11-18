@@ -2,7 +2,14 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, Package } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Search, Package, Receipt } from "lucide-react";
 import { ProductCard } from "@/components/ProductCard";
 import { AddProductDialog } from "@/components/AddProductDialog";
 import type { Product } from "@shared/schema";
@@ -11,13 +18,23 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function MainPage() {
   const [searchQuery, setSearchQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
 
   const { data: products, isLoading } = useQuery<Product[]>({
     queryKey: ["/api/products"],
   });
 
-  const filteredProducts = products?.filter((product) =>
-    product.name.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredProducts = products?.filter((product) => {
+    const matchesSearch = product.name
+      .toLowerCase()
+      .includes(searchQuery.toLowerCase());
+    const matchesCategory =
+      categoryFilter === "all" || product.category === categoryFilter;
+    return matchesSearch && matchesCategory;
+  });
+
+  const categories = Array.from(
+    new Set(products?.map((p) => p.category).filter(Boolean) || [])
   );
 
   return (
@@ -28,6 +45,12 @@ export default function MainPage() {
             Бараа Бүртгэл
           </h1>
           <div className="flex items-center gap-4">
+            <Link href="/transactions">
+              <Button variant="outline" data-testid="button-transactions" className="gap-2">
+                <Receipt className="h-4 w-4" />
+                Түүх
+              </Button>
+            </Link>
             <Link href="/warehouse">
               <Button variant="outline" data-testid="button-warehouse" className="gap-2">
                 <Package className="h-4 w-4" />
@@ -40,8 +63,8 @@ export default function MainPage() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-6">
-          <div className="relative max-w-md">
+        <div className="mb-6 flex flex-col sm:flex-row gap-4">
+          <div className="relative flex-1 max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
             <Input
               type="search"
@@ -52,6 +75,25 @@ export default function MainPage() {
               data-testid="input-search"
             />
           </div>
+          <Select
+            value={categoryFilter}
+            onValueChange={setCategoryFilter}
+          >
+            <SelectTrigger
+              className="h-12 w-full sm:w-64"
+              data-testid="select-category-filter"
+            >
+              <SelectValue placeholder="Ангилал" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Бүгд</SelectItem>
+              {categories.map((category) => (
+                <SelectItem key={category} value={category}>
+                  {category}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         {isLoading ? (

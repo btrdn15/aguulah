@@ -1,16 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Package } from "lucide-react";
+import { ArrowLeft, Package, Download } from "lucide-react";
 import { WarehouseProductCard } from "@/components/WarehouseProductCard";
 import { AddProductDialog } from "@/components/AddProductDialog";
 import type { Product } from "@shared/schema";
 import { Link } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
+import { exportProductsToCSV } from "@/lib/csv";
 
 export default function WarehousePage() {
   const { data: products, isLoading } = useQuery<Product[]>({
     queryKey: ["/api/products"],
   });
+
+  const handleExport = () => {
+    if (products) {
+      exportProductsToCSV(products);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -24,7 +31,20 @@ export default function WarehousePage() {
             </Link>
             <h1 className="text-2xl font-semibold text-foreground">Агуулах</h1>
           </div>
-          <AddProductDialog />
+          <div className="flex items-center gap-4">
+            {products && products.length > 0 && (
+              <Button
+                variant="outline"
+                onClick={handleExport}
+                className="gap-2"
+                data-testid="button-export-products"
+              >
+                <Download className="h-4 w-4" />
+                CSV татах
+              </Button>
+            )}
+            <AddProductDialog />
+          </div>
         </div>
       </header>
 
